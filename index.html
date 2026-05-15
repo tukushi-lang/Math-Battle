@@ -92,13 +92,31 @@
       border-radius: 12px;
       padding: 10px;
       background: #f0fff4;
-      min-height: 64px;
-      font-size: clamp(22px, 3.2vw, 30px);
+      min-height: 92px;
+      font-size: clamp(20px, 3vw, 28px);
       font-weight: 700;
-      text-align: center;
+      display: grid;
+      gap: 6px;
+    }
+
+    .message-line {
+      display: grid;
+      grid-template-columns: 5em 1fr;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .message-label {
+      color: #555;
+      text-align: left;
     }
 
     .cards {
+      display: grid;
+      gap: 10px;
+    }
+
+    .card-row {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 10px;
@@ -134,7 +152,7 @@
 
     @media (max-width: 700px) {
       .status-area { grid-template-columns: 1fr; }
-      .cards { grid-template-columns: 1fr; }
+      .card-row { grid-template-columns: 1fr; }
       .controls { grid-template-columns: 1fr; }
     }
   </style>
@@ -167,7 +185,16 @@
       </article>
     </section>
 
-    <section class="message" id="message">カードをえらんでね！</section>
+    <section class="message" id="message">
+      <div class="message-line">
+        <span class="message-label">じぶん</span>
+        <span id="playerMessage">カードをえらんでね！</span>
+      </div>
+      <div class="message-line">
+        <span class="message-label">てき</span>
+        <span id="enemyMessage">まっているよ</span>
+      </div>
+    </section>
 
     <section>
       <div class="cards" id="cardsArea"></div>
@@ -187,7 +214,8 @@
 
       const enemyHpText = document.getElementById('enemyHpText');
       const playerHpText = document.getElementById('playerHpText');
-      const messageEl = document.getElementById('message');
+      const playerMessageEl = document.getElementById('playerMessage');
+      const enemyMessageEl = document.getElementById('enemyMessage');
       const cardsArea = document.getElementById('cardsArea');
       const rerollBtn = document.getElementById('rerollBtn');
       const restartBtn = document.getElementById('restartBtn');
@@ -196,18 +224,26 @@
         playerHp: INITIAL_PLAYER_HP,
         enemyHp: INITIAL_ENEMY_HP,
         gameOver: false,
+        waitingEnemy: false,
         cards: []
       };
 
       const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
 
+      function createCard(type) {
+        return {
+          type,
+          value: type === 'attack' ? randInt(1, 9) : randInt(1, 6)
+        };
+      }
+
       function createCards() {
         const cards = [];
         for (let i = 0; i < 3; i++) {
-          cards.push({ type: 'attack', value: randInt(1, 9) });
+          cards.push(createCard('attack'));
         }
         for (let i = 0; i < 3; i++) {
-          cards.push({ type: 'heal', value: randInt(1, 6) });
+          cards.push(createCard('heal'));
         }
         return cards.sort(() => Math.random() - 0.5);
       }
@@ -217,24 +253,37 @@
         playerHpText.textContent = `HP: ${state.playerHp} / ${MAX_HP}`;
       }
 
-      function setMessage(text) { messageEl.textContent = text; }
+      function setMessages(playerText, enemyText) {
+        if (playerText !== undefined) playerMessageEl.textContent = playerText;
+        if (enemyText !== undefined) enemyMessageEl.textContent = enemyText;
+      }
+
+      const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
       function renderCards() {
         cardsArea.innerHTML = '';
-        state.cards.forEach((card, index) => {
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.dataset.index = index;
-          btn.className = card.type === 'attack' ? 'attack' : 'heal';
-          btn.textContent = card.type === 'attack'
-            ? `こうげき ${card.value}`
-            : `かいふく ${card.value}`;
+        ['attack', 'heal'].forEach((type) => {
+          const row = document.createElement('div');
+          row.className = 'card-row';
 
-          if (state.gameOver) btn.disabled = true;
-          if (card.type === 'attack' && card.value > state.enemyHp) btn.disabled = true;
+          state.cards.forEach((card, index) => {
+            if (card.type !== type) return;
 
-          btn.addEventListener('click', () => playCard(index));
-          cardsArea.appendChild(btn);
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.dataset.index = index;
+            btn.className = card.type === 'attack' ? 'attack' : 'heal';
+            btn.textContent = card.type === 'attack'
+              ? `こうげき ${card.value}`
+              : `かいふく ${card.value}`;
+
+            if (state.gameOver || state.waitingEnemy) btn.disabled = true;
+
+            btn.addEventListener('click', () => playCard(index));
+            row.appendChild(btn);
+          });
+
+          cardsArea.appendChild(row);
         });
       }
 
@@ -245,31 +294,31 @@
 
         if (state.playerHp === 0) {
           state.gameOver = true;
-          setMessage(`まけちゃった… てきのこうげき ${dmg}`);
+          setMessages(undefined, `てきのこうげき ${dmg}。まけちゃった…`);
         } else {
-          setMessage(`てきのこうげき ${dmg}！ つぎをえらんでね`);
+          setMessages(undefined, `てきのこうげき ${dmg}！`);
         }
 
         updateStatus();
         renderCards();
       }
 
-      function playCard(index) {
-        if (state.gameOver) return;
+      async function playCard(index) {
+        if (state.gameOver || state.waitingEnemy) return;
         const card = state.cards[index];
         if (!card) return;
 
         if (card.type === 'attack') {
           if (card.value > state.enemyHp) {
-            setMessage('そのこうげきは つかえないよ');
+            setMessages('そのカードはつかえないよ。ぴったりにならないよ', 'まっているよ');
             renderCards();
             return;
           }
           state.enemyHp -= card.value;
-          setMessage(`こうげき ${card.value}！`);
+          setMessages(`こうげき ${card.value}！`, 'まっているよ');
           if (state.enemyHp === 0) {
             state.gameOver = true;
-            setMessage('やったー！ しょうり！');
+            setMessages('やったー！ しょうり！', 'たおしたよ');
             updateStatus();
             renderCards();
             return;
@@ -278,30 +327,34 @@
           const before = state.playerHp;
           state.playerHp = Math.min(MAX_HP, state.playerHp + card.value);
           const healed = state.playerHp - before;
-          setMessage(`かいふく ${healed}！`);
+          setMessages(`かいふく ${healed}！`, 'まっているよ');
         }
 
-        state.cards.splice(index, 1);
+        state.cards.splice(index, 1, createCard(card.type));
         updateStatus();
+        state.waitingEnemy = true;
         renderCards();
+        await wait(900);
+        state.waitingEnemy = false;
         enemyTurn();
       }
 
       function rerollCards() {
-        if (state.gameOver) return;
+        if (state.gameOver || state.waitingEnemy) return;
         state.cards = createCards();
         renderCards();
-        setMessage('カードをひきなおしたよ！');
+        setMessages('カードをひきなおしたよ！', 'まっているよ');
       }
 
       function restartGame() {
         state.playerHp = INITIAL_PLAYER_HP;
         state.enemyHp = INITIAL_ENEMY_HP;
         state.gameOver = false;
+        state.waitingEnemy = false;
         state.cards = createCards();
         updateStatus();
         renderCards();
-        setMessage('カードをえらんでね！');
+        setMessages('カードをえらんでね！', 'まっているよ');
       }
 
       rerollBtn.addEventListener('click', rerollCards);
