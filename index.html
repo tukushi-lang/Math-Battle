@@ -8,14 +8,17 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <style>
     :root {
-      --bg: #fff8e7;
-      --panel: #ffffff;
-      --text: #2b2b2b;
-      --accent: #ff8fab;
-      --accent2: #90dbf4;
-      --ok: #7bd389;
-      --danger: #ff6b6b;
-      --border: #222;
+      --bg: #161724;
+      --panel: #fff8e7;
+      --text: #26252b;
+      --muted: #635d6a;
+      --accent: #f56585;
+      --accent2: #56c7e8;
+      --attack: #ffb44d;
+      --heal: #7ee063;
+      --danger: #ff4f5f;
+      --border: #1b1822;
+      --shadow: #00000055;
     }
 
     * { box-sizing: border-box; }
@@ -23,9 +26,11 @@
     body {
       margin: 0;
       font-family: "YuGothic", "Hiragino Kaku Gothic ProN", sans-serif;
-      background: radial-gradient(circle at top, #fff3bf, var(--bg));
+      background:
+        radial-gradient(circle at 50% 0%, #4b274f 0 22%, transparent 48%),
+        linear-gradient(180deg, #201a32 0%, var(--bg) 56%, #0f1020 100%);
       color: var(--text);
-      min-height: 100vh;
+      min-height: 100svh;
       display: grid;
       place-items: center;
       padding: 12px;
@@ -33,12 +38,14 @@
 
     .game {
       width: min(900px, 100%);
-      background: var(--panel);
+      background:
+        linear-gradient(180deg, #fffaf0 0%, #f7ecd2 100%);
       border: 4px solid var(--border);
       border-radius: 18px;
       padding: 16px;
-      box-shadow: 0 8px 0 #00000030;
+      box-shadow: 0 8px 0 var(--shadow), 0 18px 42px #00000040;
       display: grid;
+      align-content: start;
       gap: 12px;
     }
 
@@ -46,6 +53,8 @@
       font-size: clamp(28px, 4vw, 42px);
       text-align: center;
       margin: 0;
+      line-height: 1;
+      text-shadow: 0 3px 0 #00000018;
     }
 
     .status-area {
@@ -58,7 +67,8 @@
       border: 3px solid var(--border);
       border-radius: 14px;
       padding: 10px;
-      background: #f7fbff;
+      background: #f8fbff;
+      box-shadow: inset 0 -5px 0 #0000000d;
     }
 
     .panel h2 {
@@ -72,14 +82,48 @@
       line-height: 1.1;
     }
 
+    .hp-bar {
+      --hp: 100%;
+      height: 14px;
+      margin: 8px 0 10px;
+      overflow: hidden;
+      border: 2px solid var(--border);
+      border-radius: 999px;
+      background: #2f2936;
+    }
+
+    .hp-bar::before {
+      content: "";
+      display: block;
+      width: var(--hp);
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #ff5a65, #ffd166);
+      transition: width .25s ease;
+    }
+
+    #playerHpBar::before {
+      background: linear-gradient(90deg, #4fd1c5, #9fff6e);
+    }
+
+    .danger-note {
+      color: var(--muted);
+      font-size: clamp(20px, 3.2vw, 30px);
+      font-weight: 700;
+      line-height: 1.15;
+    }
+
     .enemy {
       display: grid;
       place-items: center;
-      border: 3px dashed #555;
+      border: 3px solid #4a3442;
       border-radius: 14px;
-      background: #fff0f4;
+      background:
+        radial-gradient(ellipse at center, #ffe1ec 0 24%, #ccefff 25% 26%, transparent 27%),
+        linear-gradient(180deg, #322143 0%, #694b65 64%, #261929 65% 100%);
       min-height: 170px;
       padding: 8px;
+      box-shadow: inset 0 0 0 4px #ffffff24;
     }
 
     .enemy-svg {
@@ -91,12 +135,13 @@
       border: 3px solid var(--border);
       border-radius: 12px;
       padding: 10px;
-      background: #f0fff4;
-      min-height: 92px;
+      background: #f2fff4;
+      min-height: 86px;
       font-size: clamp(20px, 3vw, 28px);
       font-weight: 700;
       display: grid;
       gap: 6px;
+      box-shadow: inset 0 -4px 0 #0000000d;
     }
 
     .message-line {
@@ -107,7 +152,7 @@
     }
 
     .message-label {
-      color: #555;
+      color: var(--muted);
       text-align: left;
     }
 
@@ -131,11 +176,13 @@
       cursor: pointer;
       background: #fff;
       transition: transform .05s ease;
+      box-shadow: inset 0 -6px 0 #00000018;
+      color: var(--text);
     }
 
     button:active { transform: translateY(2px); }
-    .attack { background: #ffd6a5; }
-    .heal { background: #caffbf; }
+    .attack { background: linear-gradient(180deg, #ffe4ad, var(--attack)); }
+    .heal { background: linear-gradient(180deg, #d9ffcd, var(--heal)); }
     .control { background: var(--accent2); }
     .restart { background: var(--accent); }
     button:disabled {
@@ -151,9 +198,128 @@
     }
 
     @media (max-width: 700px) {
-      .status-area { grid-template-columns: 1fr; }
-      .card-row { grid-template-columns: 1fr; }
-      .controls { grid-template-columns: 1fr; }
+      body {
+        align-items: start;
+        padding: 8px;
+      }
+
+      .game {
+        padding: 10px;
+        gap: 8px;
+        border-width: 3px;
+        border-radius: 14px;
+      }
+
+      .title {
+        font-size: 24px;
+      }
+
+      .status-area {
+        grid-template-columns: 1fr 1fr;
+        align-items: start;
+        gap: 8px;
+      }
+
+      .panel {
+        min-width: 0;
+        padding: 8px;
+        border-width: 2px;
+        border-radius: 10px;
+      }
+
+      .enemy-panel {
+        display: grid;
+        grid-template-rows: auto auto 1fr;
+      }
+
+      .player-panel {
+        display: grid;
+        align-content: start;
+      }
+
+      .panel h2 {
+        margin-bottom: 4px;
+        font-size: 18px;
+      }
+
+      .big {
+        font-size: 23px;
+        white-space: nowrap;
+      }
+
+      .hp-bar {
+        height: 10px;
+        margin: 5px 0 7px;
+        border-width: 1px;
+      }
+
+      .danger-note {
+        font-size: 17px;
+      }
+
+      .enemy {
+        min-height: 122px;
+        border-width: 2px;
+        border-radius: 10px;
+        padding: 4px;
+      }
+
+      .enemy-svg {
+        width: min(160px, 90%);
+      }
+
+      .message {
+        min-height: 0;
+        padding: 8px;
+        gap: 3px;
+        border-width: 2px;
+        font-size: 17px;
+      }
+
+      .message-line {
+        grid-template-columns: 3.8em 1fr;
+        gap: 4px;
+      }
+
+      .cards {
+        gap: 8px;
+      }
+
+      .card-row {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+      }
+
+      button {
+        min-height: 64px;
+        border-width: 2px;
+        border-radius: 10px;
+        font-size: 19px;
+        line-height: 1.1;
+        padding: 6px;
+      }
+
+      .controls {
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .controls button {
+        min-height: 48px;
+        font-size: 17px;
+      }
+    }
+
+    @media (max-width: 380px) {
+      .title { font-size: 22px; }
+      .big { font-size: 20px; }
+      .danger-note { font-size: 15px; }
+      .enemy { min-height: 108px; }
+      .message { font-size: 15px; }
+      button {
+        min-height: 58px;
+        font-size: 17px;
+      }
     }
   </style>
 </head>
@@ -162,9 +328,10 @@
     <h1 class="title">さんすうバトル</h1>
 
     <section class="status-area">
-      <article class="panel">
+      <article class="panel enemy-panel">
         <h2>てき</h2>
         <div class="big" id="enemyHpText">HP: 20 / 20</div>
+        <div class="hp-bar" id="enemyHpBar" aria-hidden="true"></div>
         <div class="enemy" aria-label="てきのえ">
           <svg class="enemy-svg" viewBox="0 0 260 220" role="img" aria-label="スライム">
             <ellipse cx="130" cy="165" rx="95" ry="35" fill="#86efac" />
@@ -178,10 +345,11 @@
         </div>
       </article>
 
-      <article class="panel">
+      <article class="panel player-panel">
         <h2>じぶん</h2>
         <div class="big" id="playerHpText">HP: 15 / 20</div>
-        <div class="big" style="font-size: clamp(24px, 3.6vw, 34px);">てきのこうげき: 1〜3</div>
+        <div class="hp-bar" id="playerHpBar" aria-hidden="true"></div>
+        <div class="danger-note">てきのこうげき: 1〜3</div>
       </article>
     </section>
 
@@ -208,12 +376,15 @@
 
   <script>
     (() => {
-      const MAX_HP = 20;
-      const INITIAL_PLAYER_HP = 15;
-      const INITIAL_ENEMY_HP = 20;
+      const MIN_ENEMY_HP = 20;
+      const MAX_ENEMY_HP = 100;
+      const MIN_PLAYER_HP = 20;
+      const MAX_PLAYER_HP = 80;
 
       const enemyHpText = document.getElementById('enemyHpText');
       const playerHpText = document.getElementById('playerHpText');
+      const enemyHpBar = document.getElementById('enemyHpBar');
+      const playerHpBar = document.getElementById('playerHpBar');
       const playerMessageEl = document.getElementById('playerMessage');
       const enemyMessageEl = document.getElementById('enemyMessage');
       const cardsArea = document.getElementById('cardsArea');
@@ -221,8 +392,10 @@
       const restartBtn = document.getElementById('restartBtn');
 
       const state = {
-        playerHp: INITIAL_PLAYER_HP,
-        enemyHp: INITIAL_ENEMY_HP,
+        playerMaxHp: MIN_PLAYER_HP,
+        enemyMaxHp: MIN_ENEMY_HP,
+        playerHp: MIN_PLAYER_HP,
+        enemyHp: MIN_ENEMY_HP,
         gameOver: false,
         waitingEnemy: false,
         cards: []
@@ -249,8 +422,10 @@
       }
 
       function updateStatus() {
-        enemyHpText.textContent = `HP: ${state.enemyHp} / ${MAX_HP}`;
-        playerHpText.textContent = `HP: ${state.playerHp} / ${MAX_HP}`;
+        enemyHpText.textContent = `HP: ${state.enemyHp} / ${state.enemyMaxHp}`;
+        playerHpText.textContent = `HP: ${state.playerHp} / ${state.playerMaxHp}`;
+        enemyHpBar.style.setProperty('--hp', `${(state.enemyHp / state.enemyMaxHp) * 100}%`);
+        playerHpBar.style.setProperty('--hp', `${(state.playerHp / state.playerMaxHp) * 100}%`);
       }
 
       function setMessages(playerText, enemyText) {
@@ -325,7 +500,7 @@
           }
         } else {
           const before = state.playerHp;
-          state.playerHp = Math.min(MAX_HP, state.playerHp + card.value);
+          state.playerHp = Math.min(state.playerMaxHp, state.playerHp + card.value);
           const healed = state.playerHp - before;
           setMessages(`かいふく ${healed}！`, 'まっているよ');
         }
@@ -347,8 +522,10 @@
       }
 
       function restartGame() {
-        state.playerHp = INITIAL_PLAYER_HP;
-        state.enemyHp = INITIAL_ENEMY_HP;
+        state.playerMaxHp = randInt(MIN_PLAYER_HP, MAX_PLAYER_HP);
+        state.enemyMaxHp = randInt(MIN_ENEMY_HP, MAX_ENEMY_HP);
+        state.playerHp = state.playerMaxHp;
+        state.enemyHp = state.enemyMaxHp;
         state.gameOver = false;
         state.waitingEnemy = false;
         state.cards = createCards();
