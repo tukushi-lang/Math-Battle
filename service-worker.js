@@ -1,9 +1,12 @@
-const CACHE_NAME = 'math-monster-v3';
+const CACHE_NAME = 'math-monster-v4';
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './service-worker.js'
+  './service-worker.js',
+  './icons/icon-192.svg',
+  './icons/icon-512.svg',
+  './icons/icon-maskable.svg'
 ];
 
 self.addEventListener('install', (event) => {

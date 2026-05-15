@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="さんすうバトル">
+  <rect width="512" height="512" rx="88" fill="#ffd166"/>
+  <rect x="42" y="48" width="428" height="416" rx="64" fill="#fff8e7" stroke="#1b1822" stroke-width="22"/>
+  <path d="M102 328 Q130 154 256 154 Q382 154 410 328 Z" fill="#22c55e" stroke="#14532d" stroke-width="14"/>
+  <ellipse cx="256" cy="340" rx="154" ry="48" fill="#86efac"/>
+  <circle cx="208" cy="252" r="24" fill="#fff"/>
+  <circle cx="304" cy="252" r="24" fill="#fff"/>
+  <circle cx="208" cy="252" r="11" fill="#111"/>
+  <circle cx="304" cy="252" r="11" fill="#111"/>
+  <path d="M198 314 Q256 362 314 314" stroke="#111" stroke-width="16" fill="none" stroke-linecap="round"/>
+  <text x="256" y="124" text-anchor="middle" font-family="YuGothic, sans-serif" font-size="76" font-weight="700" fill="#1b1822">1+2</text>
+</svg>
