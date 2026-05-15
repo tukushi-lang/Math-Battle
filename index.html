@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#ffd166" />
+  <title>さんすうバトル</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <style>
+    :root {
+      --bg: #fff8e7;
+      --panel: #ffffff;
+      --text: #2b2b2b;
+      --accent: #ff8fab;
+      --accent2: #90dbf4;
+      --ok: #7bd389;
+      --danger: #ff6b6b;
+      --border: #222;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "YuGothic", "Hiragino Kaku Gothic ProN", sans-serif;
+      background: radial-gradient(circle at top, #fff3bf, var(--bg));
+      color: var(--text);
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 12px;
+    }
+
+    .game {
+      width: min(900px, 100%);
+      background: var(--panel);
+      border: 4px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 8px 0 #00000030;
+      display: grid;
+      gap: 12px;
+    }
+
+    .title {
+      font-size: clamp(28px, 4vw, 42px);
+      text-align: center;
+      margin: 0;
+    }
+
+    .status-area {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .panel {
+      border: 3px solid var(--border);
+      border-radius: 14px;
+      padding: 10px;
+      background: #f7fbff;
+    }
+
+    .panel h2 {
+      margin: 0 0 8px;
+      font-size: clamp(20px, 3.2vw, 30px);
+    }
+
+    .big {
+      font-size: clamp(30px, 5vw, 48px);
+      font-weight: 700;
+      line-height: 1.1;
+    }
+
+    .enemy {
+      display: grid;
+      place-items: center;
+      border: 3px dashed #555;
+      border-radius: 14px;
+      background: #fff0f4;
+      min-height: 170px;
+      padding: 8px;
+    }
+
+    .enemy-svg {
+      width: min(220px, 80%);
+      height: auto;
+    }
+
+    .message {
+      border: 3px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      background: #f0fff4;
+      min-height: 64px;
+      font-size: clamp(22px, 3.2vw, 30px);
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    button {
+      border: 3px solid var(--border);
+      border-radius: 14px;
+      font-size: clamp(20px, 2.8vw, 30px);
+      font-weight: 700;
+      min-height: 92px;
+      cursor: pointer;
+      background: #fff;
+      transition: transform .05s ease;
+    }
+
+    button:active { transform: translateY(2px); }
+    .attack { background: #ffd6a5; }
+    .heal { background: #caffbf; }
+    .control { background: var(--accent2); }
+    .restart { background: var(--accent); }
+    button:disabled {
+      opacity: .45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 700px) {
+      .status-area { grid-template-columns: 1fr; }
+      .cards { grid-template-columns: 1fr; }
+      .controls { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="game">
+    <h1 class="title">さんすうバトル</h1>
+
+    <section class="status-area">
+      <article class="panel">
+        <h2>てき</h2>
+        <div class="big" id="enemyHpText">HP: 20 / 20</div>
+        <div class="enemy" aria-label="てきのえ">
+          <svg class="enemy-svg" viewBox="0 0 260 220" role="img" aria-label="スライム">
+            <ellipse cx="130" cy="165" rx="95" ry="35" fill="#86efac" />
+            <path d="M30 165 Q50 50 130 50 Q210 50 230 165 Z" fill="#22c55e" stroke="#14532d" stroke-width="5" />
+            <circle cx="95" cy="120" r="14" fill="#fff" />
+            <circle cx="165" cy="120" r="14" fill="#fff" />
+            <circle cx="95" cy="120" r="6" fill="#111" />
+            <circle cx="165" cy="120" r="6" fill="#111" />
+            <path d="M95 152 Q130 175 165 152" stroke="#111" stroke-width="6" fill="none" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </article>
+
+      <article class="panel">
+        <h2>じぶん</h2>
+        <div class="big" id="playerHpText">HP: 15 / 20</div>
+        <div class="big" style="font-size: clamp(24px, 3.6vw, 34px);">てきのこうげき: 1〜3</div>
+      </article>
+    </section>
+
+    <section class="message" id="message">カードをえらんでね！</section>
+
+    <section>
+      <div class="cards" id="cardsArea"></div>
+    </section>
+
+    <section class="controls">
+      <button class="control" id="rerollBtn">カードひきなおし</button>
+      <button class="restart" id="restartBtn">さいしょから</button>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const MAX_HP = 20;
+      const INITIAL_PLAYER_HP = 15;
+      const INITIAL_ENEMY_HP = 20;
+
+      const enemyHpText = document.getElementById('enemyHpText');
+      const playerHpText = document.getElementById('playerHpText');
+      const messageEl = document.getElementById('message');
+      const cardsArea = document.getElementById('cardsArea');
+      const rerollBtn = document.getElementById('rerollBtn');
+      const restartBtn = document.getElementById('restartBtn');
+
+      const state = {
+        playerHp: INITIAL_PLAYER_HP,
+        enemyHp: INITIAL_ENEMY_HP,
+        gameOver: false,
+        cards: []
+      };
+
+      const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+
+      function createCards() {
+        const cards = [];
+        for (let i = 0; i < 3; i++) {
+          cards.push({ type: 'attack', value: randInt(1, 9) });
+        }
+        for (let i = 0; i < 3; i++) {
+          cards.push({ type: 'heal', value: randInt(1, 6) });
+        }
+        return cards.sort(() => Math.random() - 0.5);
+      }
+
+      function updateStatus() {
+        enemyHpText.textContent = `HP: ${state.enemyHp} / ${MAX_HP}`;
+        playerHpText.textContent = `HP: ${state.playerHp} / ${MAX_HP}`;
+      }
+
+      function setMessage(text) { messageEl.textContent = text; }
+
+      function renderCards() {
+        cardsArea.innerHTML = '';
+        state.cards.forEach((card, index) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.index = index;
+          btn.className = card.type === 'attack' ? 'attack' : 'heal';
+          btn.textContent = card.type === 'attack'
+            ? `こうげき ${card.value}`
+            : `かいふく ${card.value}`;
+
+          if (state.gameOver) btn.disabled = true;
+          if (card.type === 'attack' && card.value > state.enemyHp) btn.disabled = true;
+
+          btn.addEventListener('click', () => playCard(index));
+          cardsArea.appendChild(btn);
+        });
+      }
+
+      function enemyTurn() {
+        if (state.gameOver) return;
+        const dmg = randInt(1, 3);
+        state.playerHp = Math.max(0, state.playerHp - dmg);
+
+        if (state.playerHp === 0) {
+          state.gameOver = true;
+          setMessage(`まけちゃった… てきのこうげき ${dmg}`);
+        } else {
+          setMessage(`てきのこうげき ${dmg}！ つぎをえらんでね`);
+        }
+
+        updateStatus();
+        renderCards();
+      }
+
+      function playCard(index) {
+        if (state.gameOver) return;
+        const card = state.cards[index];
+        if (!card) return;
+
+        if (card.type === 'attack') {
+          if (card.value > state.enemyHp) {
+            setMessage('そのこうげきは つかえないよ');
+            renderCards();
+            return;
+          }
+          state.enemyHp -= card.value;
+          setMessage(`こうげき ${card.value}！`);
+          if (state.enemyHp === 0) {
+            state.gameOver = true;
+            setMessage('やったー！ しょうり！');
+            updateStatus();
+            renderCards();
+            return;
+          }
+        } else {
+          const before = state.playerHp;
+          state.playerHp = Math.min(MAX_HP, state.playerHp + card.value);
+          const healed = state.playerHp - before;
+          setMessage(`かいふく ${healed}！`);
+        }
+
+        state.cards.splice(index, 1);
+        updateStatus();
+        renderCards();
+        enemyTurn();
+      }
+
+      function rerollCards() {
+        if (state.gameOver) return;
+        state.cards = createCards();
+        renderCards();
+        setMessage('カードをひきなおしたよ！');
+      }
+
+      function restartGame() {
+        state.playerHp = INITIAL_PLAYER_HP;
+        state.enemyHp = INITIAL_ENEMY_HP;
+        state.gameOver = false;
+        state.cards = createCards();
+        updateStatus();
+        renderCards();
+        setMessage('カードをえらんでね！');
+      }
+
+      rerollBtn.addEventListener('click', rerollCards);
+      restartBtn.addEventListener('click', restartGame);
+
+      restartGame();
+
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./service-worker.js');
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
