@@ -547,6 +547,7 @@
       const MAX_PLAYER_HP_RATE = 0.55;
       const DEFAULT_ENEMY_ATTACK = { min: 2, max: 5 };
       const HEAL_ENEMY_ATTACK = { min: 1, max: 3 };
+      const BONUS_ENEMY_ATTACK = { min: 1, max: 2 };
 
       const enemyHpText = document.getElementById('enemyHpText');
       const playerHpText = document.getElementById('playerHpText');
@@ -568,6 +569,7 @@
         gameOver: false,
         waitingEnemy: false,
         nextEnemyAttack: { ...DEFAULT_ENEMY_ATTACK },
+        bonusHint: false,
         cards: []
       };
 
@@ -577,6 +579,10 @@
         if (value <= 3) return { min: 2, max: 4 };
         if (value <= 6) return { min: 3, max: 5 };
         return { min: 4, max: 7 };
+      }
+
+      function isTenStepHp(value) {
+        return value > 0 && value % 10 === 0;
       }
 
       function createCard(type) {
@@ -607,6 +613,7 @@
 
       function getHint() {
         if (state.gameOver) return state.enemyHp === 0 ? 'しょうり！' : 'まけちゃった…';
+        if (state.bonusHint) return '10のまとまりになった！ てきがよわくなった！';
 
         const attackCards = state.cards.filter((card) => card.type === 'attack');
         const exactCard = attackCards.find((card) => card.value === state.enemyHp);
@@ -616,6 +623,7 @@
         if (playerHpRate <= 0.35) return 'あぶない！ かいふくしよう';
         if (state.enemyHp <= 9) return 'ピッタリになるカードをさがそう';
         if (attackCards.some((card) => card.value >= 7)) return '大きくこうげきすると、てきもつよくなるよ';
+        if (state.enemyHp > 10) return 'てきのHPを10のまとまりにすると、てきがよわくなるよ！';
         return '小さいこうげきか、かいふくをえらぼう';
       }
 
@@ -688,6 +696,7 @@
         playEffect('enemy-attack');
         state.playerHp = Math.max(0, state.playerHp - dmg);
         state.nextEnemyAttack = { ...DEFAULT_ENEMY_ATTACK };
+        state.bonusHint = false;
 
         if (state.playerHp === 0) {
           state.gameOver = true;
@@ -719,6 +728,11 @@
           playEffect('player-attack');
           state.enemyHp -= card.value;
           state.nextEnemyAttack = getAttackCounterRange(card.value);
+          state.bonusHint = false;
+          if (isTenStepHp(state.enemyHp)) {
+            state.nextEnemyAttack = { ...BONUS_ENEMY_ATTACK };
+            state.bonusHint = true;
+          }
           updateHint();
           if (state.enemyHp === 0) {
             state.gameOver = true;
@@ -731,6 +745,7 @@
         } else {
           playEffect('heal');
           state.nextEnemyAttack = { ...HEAL_ENEMY_ATTACK };
+          state.bonusHint = false;
           const before = state.playerHp;
           state.playerHp = Math.min(state.playerMaxHp, state.playerHp + card.value);
           updateHint();
@@ -748,6 +763,7 @@
       function rerollCards() {
         if (state.gameOver || state.waitingEnemy) return;
         state.cards = createCards();
+        state.bonusHint = false;
         renderCards();
         updateHint();
       }
@@ -763,6 +779,7 @@
         state.gameOver = false;
         state.waitingEnemy = false;
         state.nextEnemyAttack = { ...DEFAULT_ENEMY_ATTACK };
+        state.bonusHint = false;
         state.cards = createCards();
         updateStatus();
         renderCards();
