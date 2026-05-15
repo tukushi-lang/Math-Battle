@@ -350,6 +350,38 @@
       gap: 10px;
     }
 
+    .test-panel {
+      width: min(900px, 100%);
+      margin-top: 12px;
+      border: 3px dashed #7c3aed;
+      border-radius: 14px;
+      padding: 10px;
+      background: #f5f0ff;
+      color: var(--text);
+      box-shadow: 0 6px 0 #00000022;
+    }
+
+    .test-panel summary {
+      cursor: pointer;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .test-tools {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .test-tools button {
+      min-height: 46px;
+      border-width: 2px;
+      border-radius: 10px;
+      background: #ede9fe;
+      font-size: 15px;
+    }
+
     @media (max-width: 700px) {
       body {
         align-items: start;
@@ -472,6 +504,15 @@
         min-height: 48px;
         font-size: 17px;
       }
+
+      .test-panel {
+        margin-top: 8px;
+        border-width: 2px;
+      }
+
+      .test-tools {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
     }
 
     @media (max-width: 380px) {
@@ -539,6 +580,16 @@
     </section>
   </main>
 
+  <details class="test-panel">
+    <summary>テストパネル</summary>
+    <div class="test-tools">
+      <button type="button" id="testWinBtn">勝利直前</button>
+      <button type="button" id="testLoseBtn">負け直前</button>
+      <button type="button" id="testBonusBtn">10のまとまり</button>
+      <button type="button" id="testInvalidBtn">使えないカード</button>
+    </div>
+  </details>
+
   <script>
     (() => {
       const MIN_ENEMY_HP = 20;
@@ -560,6 +611,10 @@
       const cardsArea = document.getElementById('cardsArea');
       const rerollBtn = document.getElementById('rerollBtn');
       const restartBtn = document.getElementById('restartBtn');
+      const testWinBtn = document.getElementById('testWinBtn');
+      const testLoseBtn = document.getElementById('testLoseBtn');
+      const testBonusBtn = document.getElementById('testBonusBtn');
+      const testInvalidBtn = document.getElementById('testInvalidBtn');
 
       const state = {
         playerMaxHp: Math.round(MIN_ENEMY_HP * 0.5),
@@ -786,8 +841,88 @@
         updateHint();
       }
 
+      function setTestState({ enemyHp, playerHp, cards, nextEnemyAttack, bonusHint = false }) {
+        state.enemyMaxHp = Math.max(state.enemyMaxHp, enemyHp);
+        state.playerMaxHp = Math.max(state.playerMaxHp, playerHp);
+        state.enemyHp = enemyHp;
+        state.playerHp = playerHp;
+        state.gameOver = false;
+        state.waitingEnemy = false;
+        state.nextEnemyAttack = nextEnemyAttack || { ...DEFAULT_ENEMY_ATTACK };
+        state.bonusHint = bonusHint;
+        state.cards = cards;
+        updateStatus();
+        renderCards();
+        updateHint();
+      }
+
+      function setWinTest() {
+        setTestState({
+          enemyHp: 5,
+          playerHp: Math.max(8, state.playerHp),
+          cards: [
+            { type: 'attack', value: 5 },
+            { type: 'attack', value: 2 },
+            { type: 'attack', value: 8 },
+            { type: 'heal', value: 4 },
+            { type: 'heal', value: 6 },
+            { type: 'heal', value: 8 }
+          ]
+        });
+      }
+
+      function setLoseTest() {
+        setTestState({
+          enemyHp: 18,
+          playerHp: 2,
+          cards: [
+            { type: 'attack', value: 7 },
+            { type: 'attack', value: 4 },
+            { type: 'attack', value: 2 },
+            { type: 'heal', value: 3 },
+            { type: 'heal', value: 4 },
+            { type: 'heal', value: 5 }
+          ],
+          nextEnemyAttack: { min: 2, max: 5 }
+        });
+      }
+
+      function setBonusTest() {
+        setTestState({
+          enemyHp: 13,
+          playerHp: Math.max(8, state.playerHp),
+          cards: [
+            { type: 'attack', value: 3 },
+            { type: 'attack', value: 8 },
+            { type: 'attack', value: 5 },
+            { type: 'heal', value: 3 },
+            { type: 'heal', value: 6 },
+            { type: 'heal', value: 8 }
+          ]
+        });
+      }
+
+      function setInvalidTest() {
+        setTestState({
+          enemyHp: 3,
+          playerHp: Math.max(8, state.playerHp),
+          cards: [
+            { type: 'attack', value: 9 },
+            { type: 'attack', value: 2 },
+            { type: 'attack', value: 3 },
+            { type: 'heal', value: 3 },
+            { type: 'heal', value: 5 },
+            { type: 'heal', value: 7 }
+          ]
+        });
+      }
+
       rerollBtn.addEventListener('click', rerollCards);
       restartBtn.addEventListener('click', restartGame);
+      testWinBtn.addEventListener('click', setWinTest);
+      testLoseBtn.addEventListener('click', setLoseTest);
+      testBonusBtn.addEventListener('click', setBonusTest);
+      testInvalidBtn.addEventListener('click', setInvalidTest);
 
       restartGame();
 
