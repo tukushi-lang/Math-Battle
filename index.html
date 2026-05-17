@@ -17,6 +17,7 @@
       --attack: #ffb44d;
       --heal: #7ee063;
       --danger: #ff4f5f;
+      --mission: #8b5cf6;
       --border: #1b1822;
       --shadow: #00000055;
     }
@@ -264,6 +265,13 @@
       align-self: stretch;
       display: grid;
       place-items: center;
+    }
+
+    .goal-note.mission-active {
+      border-color: var(--mission);
+      background: #f0e7ff;
+      color: #2e1065;
+      box-shadow: 0 0 0 4px #8b5cf633;
     }
 
     .enemy {
@@ -519,7 +527,7 @@
         <div class="danger-note" id="enemyAttackText">てきのこうげき: 2〜5</div>
       </article>
 
-      <div class="goal-note">てきのHPをピッタリ0にしよう！</div>
+      <div class="goal-note" id="goalNote">てきのHPをピッタリ0にしよう！</div>
     </section>
 
     <section class="message" id="message">
@@ -538,8 +546,7 @@
       <button class="restart" id="restartBtn">さいしょから</button>
     </section>
   </main>
-
-  <script>
+<script>
     (() => {
       const MIN_ENEMY_HP = 20;
       const MAX_ENEMY_HP = 60;
@@ -548,6 +555,9 @@
       const DEFAULT_ENEMY_ATTACK = { min: 2, max: 5 };
       const HEAL_ENEMY_ATTACK = { min: 1, max: 3 };
       const BONUS_ENEMY_ATTACK = { min: 1, max: 2 };
+      const MISSION_TRIGGER_RATE = 0.25;
+      const MISSION_MAX_COUNT = 2;
+      const MISSION_MIN_ENEMY_HP = 2;
 
       const enemyHpText = document.getElementById('enemyHpText');
       const playerHpText = document.getElementById('playerHpText');
@@ -557,6 +567,7 @@
       const screenEffect = document.getElementById('screenEffect');
       const resultBanner = document.getElementById('resultBanner');
       const hintMessageEl = document.getElementById('hintMessage');
+      const goalNote = document.getElementById('goalNote');
       const cardsArea = document.getElementById('cardsArea');
       const rerollBtn = document.getElementById('rerollBtn');
       const restartBtn = document.getElementById('restartBtn');
@@ -570,6 +581,10 @@
         waitingEnemy: false,
         nextEnemyAttack: { ...DEFAULT_ENEMY_ATTACK },
         bonusHint: false,
+        missionActive: false,
+        missionCount: 0,
+        missionJustResolved: false,
+        missionTargetHp: 0,
         cards: []
       };
 
@@ -583,6 +598,36 @@
 
       function isTenStepHp(value) {
         return value > 0 && value % 10 === 0;
+      }
+
+      function createMissionTarget() {
+        const maxDrop = Math.min(9, state.enemyHp - 1);
+        const drop = randInt(1, maxDrop);
+        return state.enemyHp - drop;
+      }
+
+      function shouldStartMission() {
+        return !state.missionActive
+          && !state.missionJustResolved
+          && state.missionCount < MISSION_MAX_COUNT
+          && state.enemyHp >= MISSION_MIN_ENEMY_HP
+          && Math.random() < MISSION_TRIGGER_RATE;
+      }
+
+      function startMission() {
+        state.missionActive = true;
+        state.missionCount += 1;
+        state.missionTargetHp = createMissionTarget();
+        state.bonusHint = false;
+        setHint(`ミッション！ てきのHPを${state.missionTargetHp}にしよう！`);
+      }
+
+      function completeMission() {
+        state.missionActive = false;
+        state.missionJustResolved = true;
+        state.nextEnemyAttack = { ...BONUS_ENEMY_ATTACK };
+        state.bonusHint = true;
+        setHint('ミッションクリア！ つぎのてきはよわいよ！');
       }
 
       function createCard(type) {
@@ -609,11 +654,16 @@
         enemyAttackText.textContent = `つぎのこうげき: ${state.nextEnemyAttack.min}〜${state.nextEnemyAttack.max}`;
         enemyHpBar.style.setProperty('--hp', `${(state.enemyHp / state.enemyMaxHp) * 100}%`);
         playerHpBar.style.setProperty('--hp', `${(state.playerHp / state.playerMaxHp) * 100}%`);
+        goalNote.classList.toggle('mission-active', state.missionActive);
+        goalNote.textContent = state.missionActive
+          ? `ミッション！ てきのHPを ${state.missionTargetHp} にしよう！`
+          : 'てきのHPをピッタリ0にしよう！';
       }
 
       function getHint() {
         if (state.gameOver) return state.enemyHp === 0 ? 'しょうり！' : 'まけちゃった…';
-        if (state.bonusHint) return '10のまとまりになった！ てきがよわくなった！';
+        if (state.missionActive) return `ミッション！ てきのHPを${state.missionTargetHp}にしよう！`;
+        if (state.bonusHint) return 'チャンス！ てきがよわくなった！';
 
         const attackCards = state.cards.filter((card) => card.type === 'attack');
         const exactCard = attackCards.find((card) => card.value === state.enemyHp);
@@ -623,7 +673,7 @@
         if (playerHpRate <= 0.35) return 'あぶない！ かいふくしよう';
         if (state.enemyHp <= 9) return 'ピッタリになるカードをさがそう';
         if (attackCards.some((card) => card.value >= 7)) return '大きくこうげきすると、てきもつよくなるよ';
-        if (state.enemyHp > 10) return 'てきのHPを10のまとまりにすると、てきがよわくなるよ！';
+        if (state.missionCount < MISSION_MAX_COUNT && state.enemyHp >= MISSION_MIN_ENEMY_HP) return 'ミッションが出るかも！';
         return '小さいこうげきか、かいふくをえらぼう';
       }
 
@@ -679,7 +729,7 @@
               ? `こうげき ${card.value}`
               : `かいふく ${card.value}`;
 
-            if (state.gameOver || state.waitingEnemy) btn.disabled = true;
+            if (state.gameOver || state.waitingEnemy || (state.missionActive && card.type === 'heal')) btn.disabled = true;
 
             btn.addEventListener('click', () => playCard(index));
             row.appendChild(btn);
@@ -690,7 +740,7 @@
       }
 
       function enemyTurn() {
-        if (state.gameOver) return;
+        if (state.gameOver || state.missionActive) return;
         const attackRange = state.nextEnemyAttack;
         const dmg = randInt(attackRange.min, attackRange.max);
         playEffect('enemy-attack');
@@ -715,6 +765,27 @@
         const card = state.cards[index];
         if (!card) return;
 
+        if (state.missionActive) {
+          if (card.type !== 'attack') {
+            setHint('ミッション中は、こうげきカードをえらんでね！');
+            return;
+          }
+
+          const nextEnemyHp = state.enemyHp - card.value;
+          if (nextEnemyHp !== state.missionTargetHp) {
+            setHint(`${state.missionTargetHp}にできるカードをえらぼう！`);
+            return;
+          }
+
+          playEffect('player-attack');
+          state.enemyHp = nextEnemyHp;
+          state.cards.splice(index, 1, createCard(card.type));
+          completeMission();
+          updateStatus();
+          renderCards();
+          return;
+        }
+
         if (card.type === 'attack') {
           if (card.value > state.enemyHp) {
             setHint('そのカードはピッタリにならないよ！');
@@ -733,6 +804,7 @@
             state.nextEnemyAttack = { ...BONUS_ENEMY_ATTACK };
             state.bonusHint = true;
           }
+          state.missionJustResolved = false;
           updateHint();
           if (state.enemyHp === 0) {
             state.gameOver = true;
@@ -742,17 +814,31 @@
             renderCards();
             return;
           }
+          state.cards.splice(index, 1, createCard(card.type));
+          updateStatus();
+          if (shouldStartMission()) {
+            startMission();
+            updateStatus();
+            renderCards();
+            return;
+          }
         } else {
           playEffect('heal');
           state.nextEnemyAttack = { ...HEAL_ENEMY_ATTACK };
           state.bonusHint = false;
-          const before = state.playerHp;
+          state.missionJustResolved = false;
           state.playerHp = Math.min(state.playerMaxHp, state.playerHp + card.value);
+          state.cards.splice(index, 1, createCard(card.type));
           updateHint();
+          updateStatus();
+          if (shouldStartMission()) {
+            startMission();
+            updateStatus();
+            renderCards();
+            return;
+          }
         }
 
-        state.cards.splice(index, 1, createCard(card.type));
-        updateStatus();
         state.waitingEnemy = true;
         renderCards();
         await wait(900);
@@ -764,6 +850,7 @@
         if (state.gameOver || state.waitingEnemy) return;
         state.cards = createCards();
         state.bonusHint = false;
+        state.missionJustResolved = false;
         renderCards();
         updateHint();
       }
@@ -780,6 +867,10 @@
         state.waitingEnemy = false;
         state.nextEnemyAttack = { ...DEFAULT_ENEMY_ATTACK };
         state.bonusHint = false;
+        state.missionActive = false;
+        state.missionCount = 0;
+        state.missionJustResolved = false;
+        state.missionTargetHp = 0;
         state.cards = createCards();
         updateStatus();
         renderCards();
@@ -796,6 +887,7 @@
           navigator.serviceWorker.register('./service-worker.js');
         });
       }
+
     })();
   </script>
 </body>
